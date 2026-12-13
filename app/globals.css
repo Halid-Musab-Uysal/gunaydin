@@ -12,6 +12,7 @@ body {
   width: 100vw;
   overflow: hidden;
   overscroll-behavior: none;
+  touch-action: none;
   background-color: #000000;
   -webkit-tap-highlight-color: transparent;
 }

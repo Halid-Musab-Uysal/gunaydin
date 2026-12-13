@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import dynamic from "next/dynamic";
+import { Sparkles } from "lucide-react";
 import PhaseOneBreach from "./PhaseOneBreach";
 import PhaseTwoReveal from "./PhaseTwoReveal";
 import { playMorningChime, playWarningBeep, unlockAudio } from "@/lib/audio";
@@ -44,6 +45,28 @@ function unlockEscapeKey(): void {
     nav.keyboard?.unlock?.();
   } catch {
     // Ignore
+  }
+}
+
+function vibrateDevice(pattern: number | number[]): void {
+  if (typeof navigator === "undefined") return;
+  try {
+    if ("vibrate" in navigator) {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore on unsupported browsers
+  }
+}
+
+async function requestScreenWakeLock(): Promise<WakeLockSentinel | null> {
+  if (typeof navigator === "undefined" || !("wakeLock" in navigator)) {
+    return null;
+  }
+  try {
+    return await navigator.wakeLock.request("screen");
+  } catch {
+    return null;
   }
 }
 
@@ -90,11 +113,13 @@ export default function SurpriseExperience({
   title = "Günaydın günümün güneşi ☀️",
   subtitle = "Korktun mu? Sadece kalbini çaldım :)",
 }: SurpriseExperienceProps) {
+  const [hasStarted, setHasStarted] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [runId, setRunId] = useState(0);
   const [cancelClicked, setCancelClicked] = useState(false);
   const [fullscreenBlocked, setFullscreenBlocked] = useState(false);
 
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const startRef = useRef<number | null>(null);
   const cuesFiredRef = useRef({
     alert: false,
@@ -113,6 +138,8 @@ export default function SurpriseExperience({
   // Attempt fullscreen on load & on canonical user activation (click / keydown),
   // deter fullscreen exit during Phase 1, and unlock on Phase 2.
   useEffect(() => {
+    if (!hasStarted) return;
+
     if (isPhaseTwo) {
       unlockEscapeKey();
       return;
@@ -135,6 +162,7 @@ export default function SurpriseExperience({
         e.preventDefault();
         e.stopPropagation();
         playWarningBeep("alert");
+        vibrateDevice([250, 80, 200]);
         setFullscreenBlocked(true);
       }
       activate();
@@ -148,6 +176,7 @@ export default function SurpriseExperience({
       if (!inFs) {
         setFullscreenBlocked(true);
         playWarningBeep("alert");
+        vibrateDevice([300, 100, 300]);
       } else {
         setFullscreenBlocked(false);
         lockEscapeKey();
@@ -171,11 +200,18 @@ export default function SurpriseExperience({
         handleFullscreenChange
       );
     };
-  }, [isPhaseTwo, runId]);
+  }, [hasStarted, isPhaseTwo, runId]);
+
+  // Release Wake Lock on unmount
+  useEffect(() => {
+    return () => {
+      wakeLockRef.current?.release().catch(() => {});
+    };
+  }, []);
 
   // Prevent leaving the page (tab close, refresh, back button) during Phase 1
   useEffect(() => {
-    if (isPhaseTwo) return;
+    if (!hasStarted || isPhaseTwo) return;
 
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
@@ -186,7 +222,8 @@ export default function SurpriseExperience({
     window.history.pushState({ locked: true }, "", window.location.href);
     const handlePopState = () => {
       window.history.pushState({ locked: true }, "", window.location.href);
-      requestAppFullscreen();
+      vibrateDevice([200, 80, 200]);
+      requestAppFullscreen(true);
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
@@ -196,10 +233,11 @@ export default function SurpriseExperience({
       window.removeEventListener("beforeunload", handleBeforeUnload);
       window.removeEventListener("popstate", handlePopState);
     };
-  }, [isPhaseTwo, runId]);
+  }, [hasStarted, isPhaseTwo, runId]);
 
   // Master timeline loop
   useEffect(() => {
+    if (!hasStarted) return;
     startRef.current = performance.now();
     cuesFiredRef.current = {
       alert: false,
@@ -248,6 +286,7 @@ export default function SurpriseExperience({
       if (!cues.wipeAlert && sec >= 22.1) {
         cues.wipeAlert = true;
         playWarningBeep("alert");
+        vibrateDevice([220, 80, 220]);
       }
       if (!cues.shutdown && sec >= 24.0) {
         cues.shutdown = true;
@@ -265,12 +304,24 @@ export default function SurpriseExperience({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [runId]);
+  }, [hasStarted, runId]);
+
+  const handleStart = useCallback(() => {
+    unlockAudio();
+    requestAppFullscreen(true);
+    vibrateDevice([180, 80, 220]);
+    requestScreenWakeLock().then((sentinel) => {
+      if (sentinel) wakeLockRef.current = sentinel;
+    });
+    setElapsed(0);
+    setHasStarted(true);
+  }, []);
 
   const handleAttemptCancel = useCallback(() => {
     unlockAudio();
     requestAppFullscreen(true);
     playWarningBeep("alert");
+    vibrateDevice([250, 80, 150]);
     setCancelClicked(true);
   }, []);
 
@@ -284,20 +335,47 @@ export default function SurpriseExperience({
   }, []);
 
   return (
-    <main className="relative h-dvh w-screen overflow-hidden bg-black">
+    <main className="relative h-dvh w-screen touch-none overflow-hidden bg-black">
       {/* Warm morning sky background (revealed at 25.0s) */}
       <div
         className={`morning-sky-gradient fixed inset-0 z-0 transition-opacity duration-700 ${
-          isPhaseTwo ? "opacity-100" : "opacity-0"
+          hasStarted && isPhaseTwo ? "opacity-100" : "opacity-0"
         }`}
         aria-hidden="true"
       />
 
       {/* Pre-mounted 3D Three.js Scene so flower burst has zero shader stutter */}
-      <MorningSurpriseScene key={runId} active={isPhaseTwo} />
+      <MorningSurpriseScene key={runId} active={hasStarted && isPhaseTwo} />
+
+      {/* 1-Tap Entry Gate: guarantees Android Chrome & PC Fullscreen + Audio + WakeLock from 0.0s */}
+      {!hasStarted && (
+        <div
+          onClick={handleStart}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") handleStart();
+          }}
+          className="fixed inset-0 z-40 flex h-dvh w-screen cursor-pointer flex-col items-center justify-center bg-gradient-to-b from-zinc-950 via-black to-zinc-950 px-6 text-center"
+        >
+          <div className="flex flex-col items-center gap-5">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full border border-amber-200/25 bg-amber-100/10 shadow-[0_0_30px_rgba(253,230,138,0.18)]">
+              <Sparkles className="h-7 w-7 animate-pulse text-amber-200" />
+            </div>
+            <div className="space-y-1.5">
+              <p className="font-serif text-2xl font-medium tracking-wide text-amber-50 sm:text-3xl">
+                Sana özel bir mesaj var
+              </p>
+              <p className="text-xs tracking-widest text-zinc-400 uppercase">
+                Görüntülemek için dokun
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Phase 1: 0 - 25.0s Fake System Breach (20s transfer) + 1s CRT Blackout */}
-      {!isPhaseTwo && (
+      {hasStarted && !isPhaseTwo && (
         <PhaseOneBreach
           elapsed={elapsed}
           onAttemptCancel={handleAttemptCancel}
@@ -308,7 +386,7 @@ export default function SurpriseExperience({
 
       {/* Phase 2: 25.0s+ Romantic Reveal & Replay */}
       <PhaseTwoReveal
-        visible={isPhaseTwo}
+        visible={hasStarted && isPhaseTwo}
         title={title}
         subtitle={subtitle}
         onReplay={handleReplay}
