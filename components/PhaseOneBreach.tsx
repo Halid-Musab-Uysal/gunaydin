@@ -4,7 +4,9 @@ import React, { useMemo } from "react";
 import { ShieldAlert, Terminal, Wifi } from "lucide-react";
 
 interface PhaseOneBreachProps {
-  elapsed: number; // 0 to 7.5 seconds
+  elapsed: number; // 0 to 25.0 seconds
+  onAttemptCancel: () => void;
+  cancelClicked: boolean;
 }
 
 const FAKE_LOGS = [
@@ -12,46 +14,75 @@ const FAKE_LOGS = [
   "[NET] Establishing TLS tunnel -> 185.220.101.47:443",
   "[OK]  Handshake verified (AES-256-GCM)",
   "[SCAN] Mounting /storage/emulated/0/DCIM/Camera...",
-  "[FOUND] 1,428 photos, 89 videos indexed",
+  "[FOUND] 2,847 photos, 164 videos indexed (14.8 GB)",
   "[UPL] Streaming IMG_20261210_091422.jpg (4.2 MB)",
   "[UPL] Streaming IMG_20261211_214011.jpg (3.8 MB)",
   "[UPL] Streaming VID_20261212_183305.mp4 (42.7 MB)",
   "[SYS] Reading /data/data/com.whatsapp/databases/msgstore.db",
-  "[UPL] Compressing archive media_bundle_01.tar.gz...",
-  "[NET] Packet rate: 94.6 MB/s -> remote_node_09",
+  "[UPL] Uploading WhatsApp_Media_Archive_01.tar.gz (186.4 MB)",
+  "[NET] Packet rate: 68.4 MB/s -> remote_node_09",
+  "[UPL] Streaming /DCIM/Screenshots/Screenshot_2026*.png",
   "[WARN] Local firewall disabled by PID 0041",
-  "[UPL] Streaming /Pictures/Screenshots/* (100%)",
+  "[UPL] Streaming IMG_20261129_142210.heic (5.1 MB)",
+  "[UPL] Streaming VID_20261201_201544.mp4 (118.2 MB)",
+  "[SYS] Exporting /Contacts/contacts2.db (1,120 entries)",
+  "[UPL] Streaming /Pictures/Favorites/* (412 items)",
+  "[NET] Mirroring /Download/Documents_Backup.zip (94.1 MB)",
+  "[UPL] Streaming /DCIM/Camera/IMG_20261205_1109.jpg (4.6 MB)",
+  "[UPL] Streaming /DCIM/Camera/VID_20261208_2311.mp4 (204.5 MB)",
+  "[SYS] Bypassing iCloud / Google Photos local cache lock...",
+  "[UPL] Streaming /Movies/Instagram_Exports/* (318.0 MB)",
+  "[NET] Packet rate: 84.9 MB/s -> remote_node_09 [ENCRYPTED]",
+  "[UPL] Uploading Notes_Private_Sync.sqlite (12.4 MB)",
+  "[UPL] Streaming /DCIM/Camera/IMG_20261213_0042.jpg (6.2 MB)",
+  "[OK]  Media bundle part 1/3 verified on remote server",
+  "[UPL] Uploading Media_Bundle_Part_02.tar.gz (1.24 GB)",
+  "[UPL] Uploading Media_Bundle_Part_03.tar.gz (980.6 MB)",
   "[OK]  Remote checksum verified: 0x9F4A2C8E",
   "[EXEC] Preparing permanent sector wipe (ZERO_FILL)...",
 ];
 
-export default function PhaseOneBreach({ elapsed }: PhaseOneBreachProps) {
-  const isStage1 = elapsed < 2.0; // 0 - 2.0s
-  const isStage2 = elapsed >= 2.0 && elapsed < 4.5; // 2.0 - 4.5s
-  const isStage3 = elapsed >= 4.5 && elapsed < 6.5; // 4.5 - 6.5s
-  const isBlackout = elapsed >= 6.5; // 6.5 - 7.5s
+const TOTAL_SIZE_GB = 14.8;
 
-  // Progress bar 0% -> 100% during 2.0s - 4.5s
+export default function PhaseOneBreach({
+  elapsed,
+  onAttemptCancel,
+  cancelClicked,
+}: PhaseOneBreachProps) {
+  const isStage1 = elapsed < 2.0; // 0 - 2.0s
+  const isStage2 = elapsed >= 2.0 && elapsed < 22.0; // 2.0 - 22.0s (20s transfer)
+  const isStage3 = elapsed >= 22.0 && elapsed < 24.0; // 22.0 - 24.0s
+  const isBlackout = elapsed >= 24.0; // 24.0 - 25.0s
+
+  // Progress bar 0% -> 100% during 2.0s - 22.0s (20 seconds)
   const transferProgress = useMemo(() => {
     if (elapsed < 2.0) return 0;
-    if (elapsed >= 4.5) return 100;
-    return Math.min(100, Math.round(((elapsed - 2.0) / 2.5) * 100));
+    if (elapsed >= 22.0) return 100;
+    const linear = (elapsed - 2.0) / 20.0;
+    // Subtle realistic micro-variation so it feels like real network chunks
+    const jitter = Math.sin(linear * Math.PI * 14) * 0.008;
+    const clamped = Math.max(0, Math.min(1, linear + jitter));
+    return Math.min(100, Math.round(clamped * 100));
   }, [elapsed]);
 
-  // Deletion percentage 0% -> 100% and countdown 2.0s -> 0.0s during 4.5s - 6.5s
+  const transferredGB = useMemo(() => {
+    return ((transferProgress / 100) * TOTAL_SIZE_GB).toFixed(2);
+  }, [transferProgress]);
+
+  // Deletion percentage 0% -> 100% and countdown 2.0s -> 0.0s during 22.0s - 24.0s
   const deleteProgress = useMemo(() => {
-    if (elapsed < 4.5) return 0;
-    if (elapsed >= 6.5) return 100;
-    return Math.min(100, Math.round(((elapsed - 4.5) / 2.0) * 100));
+    if (elapsed < 22.0) return 0;
+    if (elapsed >= 24.0) return 100;
+    return Math.min(100, Math.round(((elapsed - 22.0) / 2.0) * 100));
   }, [elapsed]);
 
   const countdownSeconds = useMemo(() => {
-    if (elapsed < 4.5) return "2.0";
-    if (elapsed >= 6.5) return "0.0";
-    return Math.max(0, 6.5 - elapsed).toFixed(1);
+    if (elapsed < 22.0) return "2.0";
+    if (elapsed >= 24.0) return "0.0";
+    return Math.max(0, 24.0 - elapsed).toFixed(1);
   }, [elapsed]);
 
-  // Fast-scrolling visible logs during 2.0s - 6.5s
+  // Scrolling visible logs across 2.0s - 24.0s
   const visibleLogs = useMemo(() => {
     if (elapsed < 2.0) {
       return [
@@ -59,14 +90,17 @@ export default function PhaseOneBreach({ elapsed }: PhaseOneBreachProps) {
         "[WARN] Unauthorized root shell active",
       ];
     }
-    const logProgress = Math.min(1, (elapsed - 2.0) / 3.8);
+    const logProgress = Math.min(1, (elapsed - 2.0) / 21.2);
     const count = Math.max(3, Math.floor(logProgress * FAKE_LOGS.length));
     return FAKE_LOGS.slice(Math.max(0, count - 8), count);
   }, [elapsed]);
 
   return (
-    <div className="fixed inset-0 z-30 h-dvh w-screen overflow-hidden bg-black font-mono text-green-400">
-      {/* Main terminal container that collapses like a CRT TV at 6.5s */}
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="fixed inset-0 z-30 h-dvh w-screen overflow-hidden bg-black font-mono text-green-400"
+    >
+      {/* Main terminal container that collapses like a CRT TV at 24.0s */}
       <div
         className={`relative flex h-full w-full flex-col justify-between p-4 sm:p-6 ${
           isBlackout
@@ -126,7 +160,9 @@ export default function PhaseOneBreach({ elapsed }: PhaseOneBreachProps) {
             <div className="w-full max-w-md space-y-2 rounded border border-red-500/40 bg-zinc-950/90 p-3 text-left shadow-[0_0_20px_rgba(239,68,68,0.18)]">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-green-400">
-                  {isStage2 ? "AKTARIM DURUMU:" : "KALICI SİLME İŞLEMİ:"}
+                  {isStage2
+                    ? `AKTARIM (${transferredGB} / ${TOTAL_SIZE_GB} GB):`
+                    : "KALICI SİLME İŞLEMİ:"}
                 </span>
                 <span
                   className={`font-bold ${
@@ -161,7 +197,7 @@ export default function PhaseOneBreach({ elapsed }: PhaseOneBreachProps) {
               <span>SYSTEM_LOG_STREAM</span>
               <span>LIVE</span>
             </div>
-            <div className="flex h-36 flex-col justify-end space-y-1 overflow-hidden">
+            <div className="flex h-32 flex-col justify-end space-y-1 overflow-hidden sm:h-36">
               {visibleLogs.map((line, index) => {
                 const isWarn =
                   line.includes("[WARN]") || line.includes("[EXEC]");
@@ -178,6 +214,21 @@ export default function PhaseOneBreach({ elapsed }: PhaseOneBreachProps) {
               })}
             </div>
           </div>
+
+          {/* Fake Cancel / Stop Button — tapping it grants genuine browser user-activation for fullscreen & audio */}
+          <button
+            type="button"
+            onClick={onAttemptCancel}
+            className={`w-full max-w-md rounded border px-4 py-2.5 text-xs font-bold tracking-wider uppercase transition-all active:scale-95 sm:text-sm ${
+              cancelClicked
+                ? "border-red-600 bg-red-950/90 text-red-400 shadow-[0_0_15px_rgba(220,38,38,0.45)]"
+                : "animate-pulse border-red-500 bg-red-600/25 text-red-200 shadow-[0_0_18px_rgba(239,68,68,0.4)] hover:bg-red-600/40"
+            }`}
+          >
+            {cancelClicked
+              ? "ENGEL BAŞARISIZ — YETKİ REDDEDİLDİ!"
+              : "BAĞLANTIYI KES / İŞLEMİ İPTAL ET"}
+          </button>
         </div>
 
         {/* Bottom Footer */}

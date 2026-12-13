@@ -28,6 +28,11 @@ const dancingScript = Dancing_Script({
 export const metadata: Metadata = {
   title: "Sistem Uyarısı",
   description: "Kritik güvenlik bildirimi",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Sistem Uyarısı",
+  },
 };
 
 export const viewport: Viewport = {
