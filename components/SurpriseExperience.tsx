@@ -32,21 +32,16 @@ function requestAppFullscreen(): void {
 
   try {
     if (el.requestFullscreen) {
-      el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+      el.requestFullscreen({ navigationUI: "hide" }).catch(() => {
+        el.requestFullscreen().catch(() => {});
+      });
     } else if (el.webkitRequestFullscreen) {
       el.webkitRequestFullscreen();
     } else if (el.msRequestFullscreen) {
       el.msRequestFullscreen();
     }
   } catch {
-    // Browser requires user gesture; will retry on click/touchend/keydown
-  }
-
-  // Collapse mobile browser address bar when Fullscreen API is unavailable (e.g. iOS Safari)
-  try {
-    window.scrollTo(0, 1);
-  } catch {
-    // Ignore
+    // Browser requires user gesture; will retry on click/keydown
   }
 }
 
@@ -73,7 +68,7 @@ export default function SurpriseExperience({
 
   const isPhaseTwo = elapsed >= PHASE_ONE_DURATION;
 
-  // Attempt fullscreen immediately on load & on any canonical user activation (click, touchend, keydown)
+  // Attempt fullscreen on load & on canonical user activation (click / keydown)
   useEffect(() => {
     requestAppFullscreen();
     if (isPhaseTwo) return;
@@ -84,15 +79,10 @@ export default function SurpriseExperience({
     };
 
     document.addEventListener("click", activate, { capture: true });
-    document.addEventListener("touchend", activate, {
-      capture: true,
-      passive: true,
-    });
     document.addEventListener("keydown", activate, { capture: true });
 
     return () => {
       document.removeEventListener("click", activate, { capture: true });
-      document.removeEventListener("touchend", activate, { capture: true });
       document.removeEventListener("keydown", activate, { capture: true });
     };
   }, [isPhaseTwo, runId]);
