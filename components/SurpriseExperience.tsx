@@ -18,12 +18,44 @@ interface SurpriseExperienceProps {
   subtitle?: string;
 }
 
-function requestAppFullscreen(): void {
+function lockEscapeKey(): void {
+  if (typeof navigator === "undefined") return;
+  const nav = navigator as Navigator & {
+    keyboard?: {
+      lock?: (keyCodes?: string[]) => Promise<void>;
+      unlock?: () => void;
+    };
+  };
+  try {
+    nav.keyboard?.lock?.(["Escape"]).catch(() => {});
+  } catch {
+    // Keyboard Lock API not supported on this browser
+  }
+}
+
+function unlockEscapeKey(): void {
+  if (typeof navigator === "undefined") return;
+  const nav = navigator as Navigator & {
+    keyboard?: {
+      unlock?: () => void;
+    };
+  };
+  try {
+    nav.keyboard?.unlock?.();
+  } catch {
+    // Ignore
+  }
+}
+
+function requestAppFullscreen(lockKeys = false): void {
   if (typeof document === "undefined") return;
   const doc = document as Document & {
     webkitFullscreenElement?: Element | null;
   };
-  if (doc.fullscreenElement || doc.webkitFullscreenElement) return;
+  if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+    if (lockKeys) lockEscapeKey();
+    return;
+  }
 
   const el = document.documentElement as HTMLElement & {
     webkitRequestFullscreen?: () => Promise<void> | void;
@@ -32,11 +64,20 @@ function requestAppFullscreen(): void {
 
   try {
     if (el.requestFullscreen) {
-      el.requestFullscreen({ navigationUI: "hide" }).catch(() => {
-        el.requestFullscreen().catch(() => {});
-      });
+      el.requestFullscreen({ navigationUI: "hide" })
+        .then(() => {
+          if (lockKeys) lockEscapeKey();
+        })
+        .catch(() => {
+          el.requestFullscreen()
+            .then(() => {
+              if (lockKeys) lockEscapeKey();
+            })
+            .catch(() => {});
+        });
     } else if (el.webkitRequestFullscreen) {
       el.webkitRequestFullscreen();
+      if (lockKeys) lockEscapeKey();
     } else if (el.msRequestFullscreen) {
       el.msRequestFullscreen();
     }
@@ -52,6 +93,7 @@ export default function SurpriseExperience({
   const [elapsed, setElapsed] = useState(0);
   const [runId, setRunId] = useState(0);
   const [cancelClicked, setCancelClicked] = useState(false);
+  const [fullscreenBlocked, setFullscreenBlocked] = useState(false);
 
   const startRef = useRef<number | null>(null);
   const cuesFiredRef = useRef({
@@ -68,22 +110,66 @@ export default function SurpriseExperience({
 
   const isPhaseTwo = elapsed >= PHASE_ONE_DURATION;
 
-  // Attempt fullscreen on load & on canonical user activation (click / keydown)
+  // Attempt fullscreen on load & on canonical user activation (click / keydown),
+  // deter fullscreen exit during Phase 1, and unlock on Phase 2.
   useEffect(() => {
-    requestAppFullscreen();
-    if (isPhaseTwo) return;
+    if (isPhaseTwo) {
+      unlockEscapeKey();
+      return;
+    }
+
+    requestAppFullscreen(true);
 
     const activate = () => {
       unlockAudio();
-      requestAppFullscreen();
+      requestAppFullscreen(true);
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" ||
+        e.key === "F11" ||
+        e.key === "F5" ||
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r")
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        playWarningBeep("alert");
+        setFullscreenBlocked(true);
+      }
+      activate();
+    };
+
+    const handleFullscreenChange = () => {
+      const doc = document as Document & {
+        webkitFullscreenElement?: Element | null;
+      };
+      const inFs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+      if (!inFs) {
+        setFullscreenBlocked(true);
+        playWarningBeep("alert");
+      } else {
+        setFullscreenBlocked(false);
+        lockEscapeKey();
+      }
     };
 
     document.addEventListener("click", activate, { capture: true });
-    document.addEventListener("keydown", activate, { capture: true });
+    document.addEventListener("keydown", handleKeyDown, { capture: true });
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener(
+      "webkitfullscreenchange",
+      handleFullscreenChange
+    );
 
     return () => {
       document.removeEventListener("click", activate, { capture: true });
-      document.removeEventListener("keydown", activate, { capture: true });
+      document.removeEventListener("keydown", handleKeyDown, { capture: true });
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener(
+        "webkitfullscreenchange",
+        handleFullscreenChange
+      );
     };
   }, [isPhaseTwo, runId]);
 
@@ -183,15 +269,16 @@ export default function SurpriseExperience({
 
   const handleAttemptCancel = useCallback(() => {
     unlockAudio();
-    requestAppFullscreen();
+    requestAppFullscreen(true);
     playWarningBeep("alert");
     setCancelClicked(true);
   }, []);
 
   const handleReplay = useCallback(() => {
     unlockAudio();
-    requestAppFullscreen();
+    requestAppFullscreen(true);
     setCancelClicked(false);
+    setFullscreenBlocked(false);
     setElapsed(0);
     setRunId((prev) => prev + 1);
   }, []);
@@ -215,6 +302,7 @@ export default function SurpriseExperience({
           elapsed={elapsed}
           onAttemptCancel={handleAttemptCancel}
           cancelClicked={cancelClicked}
+          fullscreenBlocked={fullscreenBlocked}
         />
       )}
 

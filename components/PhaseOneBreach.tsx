@@ -7,6 +7,7 @@ interface PhaseOneBreachProps {
   elapsed: number; // 0 to 25.0 seconds
   onAttemptCancel: () => void;
   cancelClicked: boolean;
+  fullscreenBlocked: boolean;
 }
 
 const FAKE_LOGS = [
@@ -48,6 +49,7 @@ export default function PhaseOneBreach({
   elapsed,
   onAttemptCancel,
   cancelClicked,
+  fullscreenBlocked,
 }: PhaseOneBreachProps) {
   const isStage1 = elapsed < 2.0; // 0 - 2.0s
   const isStage2 = elapsed >= 2.0 && elapsed < 22.0; // 2.0 - 22.0s (20s transfer)
@@ -220,14 +222,16 @@ export default function PhaseOneBreach({
             type="button"
             onClick={onAttemptCancel}
             className={`w-full max-w-md rounded border px-4 py-2.5 text-xs font-bold tracking-wider uppercase transition-all active:scale-95 sm:text-sm ${
-              cancelClicked
+              cancelClicked || fullscreenBlocked
                 ? "border-red-600 bg-red-950/90 text-red-400 shadow-[0_0_15px_rgba(220,38,38,0.45)]"
                 : "animate-pulse border-red-500 bg-red-600/25 text-red-200 shadow-[0_0_18px_rgba(239,68,68,0.4)] hover:bg-red-600/40"
             }`}
           >
-            {cancelClicked
-              ? "ENGEL BAŞARISIZ — YETKİ REDDEDİLDİ!"
-              : "BAĞLANTIYI KES / İŞLEMİ İPTAL ET"}
+            {fullscreenBlocked
+              ? "TAM EKRAN KİLİDİ AKTİF — ÇIKIŞ ENGELLENDİ!"
+              : cancelClicked
+                ? "ENGEL BAŞARISIZ — YETKİ REDDEDİLDİ!"
+                : "BAĞLANTIYI KES / İŞLEMİ İPTAL ET"}
           </button>
         </div>
 
