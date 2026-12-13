@@ -11,12 +11,11 @@ const MorningSurpriseScene = dynamic(() => import("./MorningSurpriseScene"), {
   ssr: false,
 });
 
-// 0-2s: Alert, 2-22s: 20s Data Transfer, 22-24s: Wipe, 24-25s: 1s Blackout
-const PHASE_ONE_DURATION = 25.0;
-
 interface SurpriseExperienceProps {
   title?: string;
   subtitle?: string;
+  transferSeconds?: number;
+  requireTapToStart?: boolean;
 }
 
 function lockEscapeKey(): void {
@@ -112,8 +111,36 @@ function requestAppFullscreen(lockKeys = false): void {
 export default function SurpriseExperience({
   title = "Günaydın günümün güneşi ☀️",
   subtitle = "Korktun mu? Sadece kalbini çaldım :)",
+  transferSeconds = 20,
+  requireTapToStart = true,
 }: SurpriseExperienceProps) {
-  const [hasStarted, setHasStarted] = useState(false);
+  const [urlOverride] = useState<{
+    title?: string;
+    subtitle?: string;
+    transferSeconds?: number;
+  }>(() => {
+    if (typeof window === "undefined") return {};
+    const params = new URLSearchParams(window.location.search);
+    const n = params.get("n")?.trim();
+    const t = params.get("t")?.trim();
+    const s = params.get("s");
+    const d = Number(params.get("d"));
+    return {
+      title: t || (n ? `Günaydın ${n} ☀️` : undefined),
+      subtitle: s !== null ? s : undefined,
+      transferSeconds:
+        Number.isFinite(d) && d >= 3 && d <= 60 ? Math.round(d) : undefined,
+    };
+  });
+
+  const activeTitle = urlOverride.title ?? title;
+  const activeSubtitle = urlOverride.subtitle ?? subtitle;
+  const activeTransferSeconds = urlOverride.transferSeconds ?? transferSeconds;
+  const transferEnd = 2.0 + activeTransferSeconds;
+  const wipeEnd = transferEnd + 2.0;
+  const phaseOneDuration = wipeEnd + 1.0;
+
+  const [hasStarted, setHasStarted] = useState(!requireTapToStart);
   const [elapsed, setElapsed] = useState(0);
   const [runId, setRunId] = useState(0);
   const [cancelClicked, setCancelClicked] = useState(false);
@@ -123,17 +150,13 @@ export default function SurpriseExperience({
   const startRef = useRef<number | null>(null);
   const cuesFiredRef = useRef({
     alert: false,
-    tick1: false,
-    tick2: false,
-    tick3: false,
-    tick4: false,
-    tick5: false,
+    lastTickBucket: 0,
     wipeAlert: false,
     shutdown: false,
     morning: false,
   });
 
-  const isPhaseTwo = elapsed >= PHASE_ONE_DURATION;
+  const isPhaseTwo = elapsed >= phaseOneDuration;
 
   // Attempt fullscreen on load & on canonical user activation (click / keydown),
   // deter fullscreen exit during Phase 1, and unlock on Phase 2.
@@ -241,11 +264,7 @@ export default function SurpriseExperience({
     startRef.current = performance.now();
     cuesFiredRef.current = {
       alert: false,
-      tick1: false,
-      tick2: false,
-      tick3: false,
-      tick4: false,
-      tick5: false,
+      lastTickBucket: 0,
       wipeAlert: false,
       shutdown: false,
       morning: false,
@@ -263,48 +282,35 @@ export default function SurpriseExperience({
         cues.alert = true;
         playWarningBeep("alert");
       }
-      if (!cues.tick1 && sec >= 4.0) {
-        cues.tick1 = true;
-        playWarningBeep("tick");
+      if (sec >= 2.0 && sec < transferEnd) {
+        const bucket = Math.floor((sec - 2.0) / 4.0) + 1;
+        if (bucket > cues.lastTickBucket) {
+          cues.lastTickBucket = bucket;
+          playWarningBeep("tick");
+        }
       }
-      if (!cues.tick2 && sec >= 8.0) {
-        cues.tick2 = true;
-        playWarningBeep("tick");
-      }
-      if (!cues.tick3 && sec >= 12.0) {
-        cues.tick3 = true;
-        playWarningBeep("tick");
-      }
-      if (!cues.tick4 && sec >= 16.0) {
-        cues.tick4 = true;
-        playWarningBeep("tick");
-      }
-      if (!cues.tick5 && sec >= 20.0) {
-        cues.tick5 = true;
-        playWarningBeep("tick");
-      }
-      if (!cues.wipeAlert && sec >= 22.1) {
+      if (!cues.wipeAlert && sec >= transferEnd + 0.1) {
         cues.wipeAlert = true;
         playWarningBeep("alert");
         vibrateDevice([220, 80, 220]);
       }
-      if (!cues.shutdown && sec >= 24.0) {
+      if (!cues.shutdown && sec >= wipeEnd) {
         cues.shutdown = true;
         playWarningBeep("shutdown");
       }
-      if (!cues.morning && sec >= PHASE_ONE_DURATION) {
+      if (!cues.morning && sec >= phaseOneDuration) {
         cues.morning = true;
         playMorningChime();
       }
 
-      if (sec < PHASE_ONE_DURATION + 0.5) {
+      if (sec < phaseOneDuration + 0.5) {
         rafId = requestAnimationFrame(tick);
       }
     };
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [hasStarted, runId]);
+  }, [hasStarted, runId, transferEnd, wipeEnd, phaseOneDuration]);
 
   const handleStart = useCallback(() => {
     unlockAudio();
@@ -374,21 +380,22 @@ export default function SurpriseExperience({
         </div>
       )}
 
-      {/* Phase 1: 0 - 25.0s Fake System Breach (20s transfer) + 1s CRT Blackout */}
+      {/* Phase 1: Fake System Breach + 1s CRT Blackout */}
       {hasStarted && !isPhaseTwo && (
         <PhaseOneBreach
           elapsed={elapsed}
+          transferSeconds={activeTransferSeconds}
           onAttemptCancel={handleAttemptCancel}
           cancelClicked={cancelClicked}
           fullscreenBlocked={fullscreenBlocked}
         />
       )}
 
-      {/* Phase 2: 25.0s+ Romantic Reveal & Replay */}
+      {/* Phase 2: Romantic Reveal & Replay */}
       <PhaseTwoReveal
         visible={hasStarted && isPhaseTwo}
-        title={title}
-        subtitle={subtitle}
+        title={activeTitle}
+        subtitle={activeSubtitle}
         onReplay={handleReplay}
       />
     </main>

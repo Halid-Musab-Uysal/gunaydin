@@ -4,7 +4,8 @@ import React, { useMemo } from "react";
 import { ShieldAlert, Terminal, Wifi } from "lucide-react";
 
 interface PhaseOneBreachProps {
-  elapsed: number; // 0 to 25.0 seconds
+  elapsed: number;
+  transferSeconds?: number;
   onAttemptCancel: () => void;
   cancelClicked: boolean;
   fullscreenBlocked: boolean;
@@ -47,44 +48,48 @@ const TOTAL_SIZE_GB = 14.8;
 
 export default function PhaseOneBreach({
   elapsed,
+  transferSeconds = 20,
   onAttemptCancel,
   cancelClicked,
   fullscreenBlocked,
 }: PhaseOneBreachProps) {
-  const isStage1 = elapsed < 2.0; // 0 - 2.0s
-  const isStage2 = elapsed >= 2.0 && elapsed < 22.0; // 2.0 - 22.0s (20s transfer)
-  const isStage3 = elapsed >= 22.0 && elapsed < 24.0; // 22.0 - 24.0s
-  const isBlackout = elapsed >= 24.0; // 24.0 - 25.0s
+  const transferEnd = 2.0 + transferSeconds;
+  const wipeEnd = transferEnd + 2.0;
 
-  // Progress bar 0% -> 100% during 2.0s - 22.0s (20 seconds)
+  const isStage1 = elapsed < 2.0;
+  const isStage2 = elapsed >= 2.0 && elapsed < transferEnd;
+  const isStage3 = elapsed >= transferEnd && elapsed < wipeEnd;
+  const isBlackout = elapsed >= wipeEnd;
+
+  // Progress bar 0% -> 100% during 2.0s - transferEnd
   const transferProgress = useMemo(() => {
     if (elapsed < 2.0) return 0;
-    if (elapsed >= 22.0) return 100;
-    const linear = (elapsed - 2.0) / 20.0;
+    if (elapsed >= transferEnd) return 100;
+    const linear = (elapsed - 2.0) / transferSeconds;
     // Subtle realistic micro-variation so it feels like real network chunks
     const jitter = Math.sin(linear * Math.PI * 14) * 0.008;
     const clamped = Math.max(0, Math.min(1, linear + jitter));
     return Math.min(100, Math.round(clamped * 100));
-  }, [elapsed]);
+  }, [elapsed, transferEnd, transferSeconds]);
 
   const transferredGB = useMemo(() => {
     return ((transferProgress / 100) * TOTAL_SIZE_GB).toFixed(2);
   }, [transferProgress]);
 
-  // Deletion percentage 0% -> 100% and countdown 2.0s -> 0.0s during 22.0s - 24.0s
+  // Deletion percentage 0% -> 100% and countdown 2.0s -> 0.0s
   const deleteProgress = useMemo(() => {
-    if (elapsed < 22.0) return 0;
-    if (elapsed >= 24.0) return 100;
-    return Math.min(100, Math.round(((elapsed - 22.0) / 2.0) * 100));
-  }, [elapsed]);
+    if (elapsed < transferEnd) return 0;
+    if (elapsed >= wipeEnd) return 100;
+    return Math.min(100, Math.round(((elapsed - transferEnd) / 2.0) * 100));
+  }, [elapsed, transferEnd, wipeEnd]);
 
   const countdownSeconds = useMemo(() => {
-    if (elapsed < 22.0) return "2.0";
-    if (elapsed >= 24.0) return "0.0";
-    return Math.max(0, 24.0 - elapsed).toFixed(1);
-  }, [elapsed]);
+    if (elapsed < transferEnd) return "2.0";
+    if (elapsed >= wipeEnd) return "0.0";
+    return Math.max(0, wipeEnd - elapsed).toFixed(1);
+  }, [elapsed, transferEnd, wipeEnd]);
 
-  // Scrolling visible logs across 2.0s - 24.0s
+  // Scrolling visible logs across 2.0s - wipeEnd
   const visibleLogs = useMemo(() => {
     if (elapsed < 2.0) {
       return [
@@ -92,10 +97,11 @@ export default function PhaseOneBreach({
         "[WARN] Unauthorized root shell active",
       ];
     }
-    const logProgress = Math.min(1, (elapsed - 2.0) / 21.2);
+    const logSpan = Math.max(1, wipeEnd - 2.8);
+    const logProgress = Math.min(1, (elapsed - 2.0) / logSpan);
     const count = Math.max(3, Math.floor(logProgress * FAKE_LOGS.length));
     return FAKE_LOGS.slice(Math.max(0, count - 8), count);
-  }, [elapsed]);
+  }, [elapsed, wipeEnd]);
 
   return (
     <div

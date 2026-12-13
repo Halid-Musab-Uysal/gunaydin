@@ -1,13 +1,26 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
 import SurpriseExperience from "@/components/SurpriseExperience";
+import { getSurpriseConfig } from "@/lib/surprise-config";
 
-const SURPRISE_TITLE = "Günaydın günümün güneşi ☀️";
-const SURPRISE_SUBTITLE = "Korktun mu? Sadece kalbini çaldım :)";
+async function LiveSurprise() {
+  await connection();
+  const config = await getSurpriseConfig();
+
+  return (
+    <SurpriseExperience
+      title={config.title}
+      subtitle={config.subtitle}
+      transferSeconds={config.transferSeconds}
+      requireTapToStart={config.requireTapToStart}
+    />
+  );
+}
 
 export default function Home() {
   return (
-    <SurpriseExperience
-      title={SURPRISE_TITLE}
-      subtitle={SURPRISE_SUBTITLE}
-    />
+    <Suspense fallback={<div className="h-dvh w-screen bg-black" />}>
+      <LiveSurprise />
+    </Suspense>
   );
 }
