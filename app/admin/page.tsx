@@ -246,8 +246,8 @@ export default function AdminPage() {
         : "morning-sky-gradient";
 
   return (
-    <div className="fixed inset-0 h-dvh w-screen overflow-y-auto bg-zinc-950 px-4 py-7 text-zinc-100 select-text">
-      <div className="mx-auto max-w-4xl space-y-6 pb-14">
+    <div className="fixed inset-0 h-dvh w-screen overflow-y-auto bg-zinc-950 px-4 py-7 text-zinc-100 select-text sm:px-8">
+      <div className="mx-auto max-w-6xl space-y-6 pb-14">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -311,11 +311,11 @@ export default function AdminPage() {
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1.35fr_0.9fr]">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Main Form */}
           <form
             onSubmit={handleSave}
-            className="space-y-5 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 shadow-xl"
+            className="min-w-0 space-y-5 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 shadow-xl"
           >
             {loading ? (
               <div className="py-12 text-center text-sm text-zinc-400">
@@ -639,9 +639,9 @@ export default function AdminPage() {
           </form>
 
           {/* Right Column: Live Mobile Preview + Personalized Link */}
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5 lg:sticky lg:top-6">
             {/* Live Mobile Preview */}
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
               <p className="mb-3 text-xs font-medium text-zinc-400">
                 Canlı Mobil Önizleme
               </p>
@@ -682,8 +682,8 @@ export default function AdminPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2">
-                <code className="flex-1 truncate text-xs text-amber-200/90">
+              <div className="flex min-w-0 items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2">
+                <code className="min-w-0 flex-1 truncate text-xs text-amber-200/90">
                   {personalizedUrl}
                 </code>
                 <button
