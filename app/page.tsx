@@ -11,8 +11,15 @@ async function LiveSurprise() {
     <SurpriseExperience
       title={config.title}
       subtitle={config.subtitle}
+      enablePrank={config.enablePrank}
+      prankHeadline={config.prankHeadline}
+      transferMessage={config.transferMessage}
       transferSeconds={config.transferSeconds}
       requireTapToStart={config.requireTapToStart}
+      theme={config.theme}
+      flowerDensity={config.flowerDensity}
+      enableSound={config.enableSound}
+      showReplayButton={config.showReplayButton}
     />
   );
 }

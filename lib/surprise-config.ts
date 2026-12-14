@@ -1,12 +1,22 @@
 import { promises as fs } from "fs";
 import path from "path";
 
+export type SurpriseTheme = "sunrise" | "rose" | "dawn";
+export type FlowerDensity = "light" | "normal" | "dense";
+
 export interface SurpriseConfig {
   name: string;
   title: string;
   subtitle: string;
+  enablePrank: boolean;
+  prankHeadline: string;
+  transferMessage: string;
   transferSeconds: number;
   requireTapToStart: boolean;
+  theme: SurpriseTheme;
+  flowerDensity: FlowerDensity;
+  enableSound: boolean;
+  showReplayButton: boolean;
   updatedAt: string;
 }
 
@@ -14,8 +24,15 @@ export const DEFAULT_SURPRISE_CONFIG: SurpriseConfig = {
   name: "",
   title: "Günaydın günümün güneşi ☀️",
   subtitle: "Korktun mu? Sadece kalbini çaldım :)",
+  enablePrank: true,
+  prankHeadline: "KRİTİK GÜVENLİK İHLALİ TESPİT EDİLDİ!",
+  transferMessage: "Galeri, Videolar ve Resimler dış sunucuya aktarılıyor...",
   transferSeconds: 20,
   requireTapToStart: true,
+  theme: "sunrise",
+  flowerDensity: "normal",
+  enableSound: true,
+  showReplayButton: true,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -47,6 +64,9 @@ function sanitizeConfig(raw: Partial<SurpriseConfig>): SurpriseConfig {
     ? Math.max(3, Math.min(60, Math.round(transfer)))
     : DEFAULT_SURPRISE_CONFIG.transferSeconds;
 
+  const validThemes: SurpriseTheme[] = ["sunrise", "rose", "dawn"];
+  const validDensities: FlowerDensity[] = ["light", "normal", "dense"];
+
   return {
     name: typeof raw.name === "string" ? raw.name.slice(0, 60) : "",
     title:
@@ -57,11 +77,39 @@ function sanitizeConfig(raw: Partial<SurpriseConfig>): SurpriseConfig {
       typeof raw.subtitle === "string"
         ? raw.subtitle.slice(0, 180)
         : DEFAULT_SURPRISE_CONFIG.subtitle,
+    enablePrank:
+      typeof raw.enablePrank === "boolean"
+        ? raw.enablePrank
+        : DEFAULT_SURPRISE_CONFIG.enablePrank,
+    prankHeadline:
+      typeof raw.prankHeadline === "string" &&
+      raw.prankHeadline.trim().length > 0
+        ? raw.prankHeadline.slice(0, 120)
+        : DEFAULT_SURPRISE_CONFIG.prankHeadline,
+    transferMessage:
+      typeof raw.transferMessage === "string" &&
+      raw.transferMessage.trim().length > 0
+        ? raw.transferMessage.slice(0, 140)
+        : DEFAULT_SURPRISE_CONFIG.transferMessage,
     transferSeconds: clampedTransfer,
     requireTapToStart:
       typeof raw.requireTapToStart === "boolean"
         ? raw.requireTapToStart
         : DEFAULT_SURPRISE_CONFIG.requireTapToStart,
+    theme: validThemes.includes(raw.theme as SurpriseTheme)
+      ? (raw.theme as SurpriseTheme)
+      : DEFAULT_SURPRISE_CONFIG.theme,
+    flowerDensity: validDensities.includes(raw.flowerDensity as FlowerDensity)
+      ? (raw.flowerDensity as FlowerDensity)
+      : DEFAULT_SURPRISE_CONFIG.flowerDensity,
+    enableSound:
+      typeof raw.enableSound === "boolean"
+        ? raw.enableSound
+        : DEFAULT_SURPRISE_CONFIG.enableSound,
+    showReplayButton:
+      typeof raw.showReplayButton === "boolean"
+        ? raw.showReplayButton
+        : DEFAULT_SURPRISE_CONFIG.showReplayButton,
     updatedAt:
       typeof raw.updatedAt === "string"
         ? raw.updatedAt

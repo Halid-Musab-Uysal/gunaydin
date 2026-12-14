@@ -6,6 +6,8 @@ import { ShieldAlert, Terminal, Wifi } from "lucide-react";
 interface PhaseOneBreachProps {
   elapsed: number;
   transferSeconds?: number;
+  prankHeadline?: string;
+  transferMessage?: string;
   onAttemptCancel: () => void;
   cancelClicked: boolean;
   fullscreenBlocked: boolean;
@@ -49,6 +51,8 @@ const TOTAL_SIZE_GB = 14.8;
 export default function PhaseOneBreach({
   elapsed,
   transferSeconds = 20,
+  prankHeadline = "KRİTİK GÜVENLİK İHLALİ TESPİT EDİLDİ!",
+  transferMessage = "Galeri, Videolar ve Resimler dış sunucuya aktarılıyor...",
   onAttemptCancel,
   cancelClicked,
   fullscreenBlocked,
@@ -144,12 +148,11 @@ export default function PhaseOneBreach({
           {/* Primary Alert Headline */}
           <div className="space-y-2 px-2">
             <h1 className="text-lg font-bold tracking-wide text-red-500 drop-shadow-[0_0_10px_rgba(239,68,68,0.7)] sm:text-2xl">
-              KRİTİK GÜVENLİK İHLALİ TESPİT EDİLDİ!
+              {prankHeadline}
             </h1>
             <p className="text-sm font-medium text-red-300 sm:text-base">
               {isStage1 && "Cihaza sızıldı..."}
-              {isStage2 &&
-                "Galeri, Videolar ve Resimler dış sunucuya aktarılıyor..."}
+              {isStage2 && transferMessage}
               {(isStage3 || isBlackout) && (
                 <>
                   <span className="font-bold text-green-400">

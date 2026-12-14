@@ -193,7 +193,15 @@ function PollenParticles({ active }: { active: boolean }) {
   );
 }
 
-function FlowerBurstGroup({ active }: { active: boolean }) {
+type DensityMode = "light" | "normal" | "dense";
+
+function FlowerBurstGroup({
+  active,
+  density = "normal",
+}: {
+  active: boolean;
+  density?: DensityMode;
+}) {
   const assets = useFlowerAssets();
   const { viewport } = useThree();
   const itemRefs = useRef<(THREE.Group | null)[]>([]);
@@ -204,9 +212,14 @@ function FlowerBurstGroup({ active }: { active: boolean }) {
     const list: BurstItem[] = [];
     let id = 0;
 
-    // 13 Lilies (zambak) framing the scene
-    for (let i = 0; i < 13; i++) {
-      const angle = (i / 13) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+    const lilyCount = density === "light" ? 8 : density === "dense" ? 18 : 13;
+    const jasmineCount =
+      density === "light" ? 12 : density === "dense" ? 28 : 20;
+    const petalCount = density === "light" ? 16 : density === "dense" ? 36 : 26;
+
+    // Lilies (zambak) framing the scene
+    for (let i = 0; i < lilyCount; i++) {
+      const angle = (i / lilyCount) * Math.PI * 2 + (rand() - 0.5) * 0.35;
       // Keep slightly away from dead-center text while still filling screen
       const radius = 0.65 + rand() * 0.85;
       const x = Math.cos(angle) * radius * 2.2;
@@ -235,8 +248,8 @@ function FlowerBurstGroup({ active }: { active: boolean }) {
       });
     }
 
-    // 20 Jasmines (yasemin)
-    for (let i = 0; i < 20; i++) {
+    // Jasmines (yasemin)
+    for (let i = 0; i < jasmineCount; i++) {
       const angle = rand() * Math.PI * 2;
       const radius = 0.45 + rand() * 1.1;
       const x = Math.cos(angle) * radius * 2.4;
@@ -265,8 +278,8 @@ function FlowerBurstGroup({ active }: { active: boolean }) {
       });
     }
 
-    // 26 Floating petals
-    for (let i = 0; i < 26; i++) {
+    // Floating petals
+    for (let i = 0; i < petalCount; i++) {
       const angle = rand() * Math.PI * 2;
       const radius = 0.35 + rand() * 1.25;
       const x = Math.cos(angle) * radius * 2.5;
@@ -296,7 +309,7 @@ function FlowerBurstGroup({ active }: { active: boolean }) {
     }
 
     return list;
-  }, []);
+  }, [density]);
 
   useEffect(() => {
     if (!active) {
@@ -383,10 +396,12 @@ function FlowerBurstGroup({ active }: { active: boolean }) {
 
 interface MorningSurpriseSceneProps {
   active: boolean;
+  density?: DensityMode;
 }
 
 export default function MorningSurpriseScene({
   active,
+  density = "normal",
 }: MorningSurpriseSceneProps) {
   return (
     <div className="pointer-events-none fixed inset-0 z-10 h-dvh w-screen">
@@ -420,7 +435,7 @@ export default function MorningSurpriseScene({
         />
 
         <Sunbeams active={active} />
-        <FlowerBurstGroup active={active} />
+        <FlowerBurstGroup active={active} density={density} />
         <PollenParticles active={active} />
       </Canvas>
     </div>

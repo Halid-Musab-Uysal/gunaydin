@@ -103,7 +103,7 @@ body {
   animation: crt-power-off 0.42s cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 
-/* Morning sky radial glow */
+/* Morning sky radial glow (Sunrise theme) */
 .morning-sky-gradient {
   background: radial-gradient(
       circle at 50% 42%,
@@ -112,6 +112,28 @@ body {
       rgba(253, 207, 214, 0.82) 52%,
       rgba(255, 236, 210, 0.9) 78%,
       rgba(252, 224, 210, 1) 100%
+    );
+}
+
+/* Rose Garden theme */
+.theme-rose-gradient {
+  background: radial-gradient(
+      circle at 50% 42%,
+      rgba(255, 240, 246, 0.96) 0%,
+      rgba(252, 207, 224, 0.9) 28%,
+      rgba(244, 182, 212, 0.85) 58%,
+      rgba(253, 226, 236, 0.95) 100%
+    );
+}
+
+/* Warm Dawn / Peach-Lavender theme */
+.theme-dawn-gradient {
+  background: radial-gradient(
+      circle at 50% 40%,
+      rgba(255, 246, 224, 0.96) 0%,
+      rgba(255, 214, 186, 0.88) 30%,
+      rgba(229, 195, 236, 0.86) 65%,
+      rgba(248, 222, 235, 0.96) 100%
     );
 }
 

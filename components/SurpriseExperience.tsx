@@ -11,11 +11,20 @@ const MorningSurpriseScene = dynamic(() => import("./MorningSurpriseScene"), {
   ssr: false,
 });
 
+import type { FlowerDensity, SurpriseTheme } from "@/lib/surprise-config";
+
 interface SurpriseExperienceProps {
   title?: string;
   subtitle?: string;
+  enablePrank?: boolean;
+  prankHeadline?: string;
+  transferMessage?: string;
   transferSeconds?: number;
   requireTapToStart?: boolean;
+  theme?: SurpriseTheme;
+  flowerDensity?: FlowerDensity;
+  enableSound?: boolean;
+  showReplayButton?: boolean;
 }
 
 function lockEscapeKey(): void {
@@ -111,13 +120,22 @@ function requestAppFullscreen(lockKeys = false): void {
 export default function SurpriseExperience({
   title = "Günaydın günümün güneşi ☀️",
   subtitle = "Korktun mu? Sadece kalbini çaldım :)",
+  enablePrank = true,
+  prankHeadline = "KRİTİK GÜVENLİK İHLALİ TESPİT EDİLDİ!",
+  transferMessage = "Galeri, Videolar ve Resimler dış sunucuya aktarılıyor...",
   transferSeconds = 20,
   requireTapToStart = true,
+  theme = "sunrise",
+  flowerDensity = "normal",
+  enableSound = true,
+  showReplayButton = true,
 }: SurpriseExperienceProps) {
   const [urlOverride] = useState<{
     title?: string;
     subtitle?: string;
     transferSeconds?: number;
+    enablePrank?: boolean;
+    theme?: SurpriseTheme;
   }>(() => {
     if (typeof window === "undefined") return {};
     const params = new URLSearchParams(window.location.search);
@@ -125,20 +143,27 @@ export default function SurpriseExperience({
     const t = params.get("t")?.trim();
     const s = params.get("s");
     const d = Number(params.get("d"));
+    const p = params.get("p");
+    const th = params.get("theme");
     return {
       title: t || (n ? `Günaydın ${n} ☀️` : undefined),
       subtitle: s !== null ? s : undefined,
       transferSeconds:
         Number.isFinite(d) && d >= 3 && d <= 60 ? Math.round(d) : undefined,
+      enablePrank: p === "0" ? false : p === "1" ? true : undefined,
+      theme:
+        th === "sunrise" || th === "rose" || th === "dawn" ? th : undefined,
     };
   });
 
   const activeTitle = urlOverride.title ?? title;
   const activeSubtitle = urlOverride.subtitle ?? subtitle;
+  const activeEnablePrank = urlOverride.enablePrank ?? enablePrank;
+  const activeTheme = urlOverride.theme ?? theme;
   const activeTransferSeconds = urlOverride.transferSeconds ?? transferSeconds;
   const transferEnd = 2.0 + activeTransferSeconds;
   const wipeEnd = transferEnd + 2.0;
-  const phaseOneDuration = wipeEnd + 1.0;
+  const phaseOneDuration = activeEnablePrank ? wipeEnd + 1.0 : 0;
 
   const [hasStarted, setHasStarted] = useState(!requireTapToStart);
   const [elapsed, setElapsed] = useState(0);
@@ -278,29 +303,31 @@ export default function SurpriseExperience({
       setElapsed(sec);
 
       const cues = cuesFiredRef.current;
-      if (!cues.alert && sec >= 0.1) {
-        cues.alert = true;
-        playWarningBeep("alert");
-      }
-      if (sec >= 2.0 && sec < transferEnd) {
-        const bucket = Math.floor((sec - 2.0) / 4.0) + 1;
-        if (bucket > cues.lastTickBucket) {
-          cues.lastTickBucket = bucket;
-          playWarningBeep("tick");
+      if (activeEnablePrank) {
+        if (!cues.alert && sec >= 0.1) {
+          cues.alert = true;
+          if (enableSound) playWarningBeep("alert");
         }
-      }
-      if (!cues.wipeAlert && sec >= transferEnd + 0.1) {
-        cues.wipeAlert = true;
-        playWarningBeep("alert");
-        vibrateDevice([220, 80, 220]);
-      }
-      if (!cues.shutdown && sec >= wipeEnd) {
-        cues.shutdown = true;
-        playWarningBeep("shutdown");
+        if (sec >= 2.0 && sec < transferEnd) {
+          const bucket = Math.floor((sec - 2.0) / 4.0) + 1;
+          if (bucket > cues.lastTickBucket) {
+            cues.lastTickBucket = bucket;
+            if (enableSound) playWarningBeep("tick");
+          }
+        }
+        if (!cues.wipeAlert && sec >= transferEnd + 0.1) {
+          cues.wipeAlert = true;
+          if (enableSound) playWarningBeep("alert");
+          vibrateDevice([220, 80, 220]);
+        }
+        if (!cues.shutdown && sec >= wipeEnd) {
+          cues.shutdown = true;
+          if (enableSound) playWarningBeep("shutdown");
+        }
       }
       if (!cues.morning && sec >= phaseOneDuration) {
         cues.morning = true;
-        playMorningChime();
+        if (enableSound) playMorningChime();
       }
 
       if (sec < phaseOneDuration + 0.5) {
@@ -310,48 +337,71 @@ export default function SurpriseExperience({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [hasStarted, runId, transferEnd, wipeEnd, phaseOneDuration]);
+  }, [
+    hasStarted,
+    runId,
+    activeEnablePrank,
+    enableSound,
+    transferEnd,
+    wipeEnd,
+    phaseOneDuration,
+  ]);
 
   const handleStart = useCallback(() => {
-    unlockAudio();
-    requestAppFullscreen(true);
-    vibrateDevice([180, 80, 220]);
+    if (enableSound) unlockAudio();
+    requestAppFullscreen(activeEnablePrank);
+    if (activeEnablePrank) {
+      vibrateDevice([180, 80, 220]);
+    }
     requestScreenWakeLock().then((sentinel) => {
       if (sentinel) wakeLockRef.current = sentinel;
     });
     setElapsed(0);
     setHasStarted(true);
-  }, []);
+  }, [activeEnablePrank, enableSound]);
 
   const handleAttemptCancel = useCallback(() => {
-    unlockAudio();
+    if (enableSound) {
+      unlockAudio();
+      playWarningBeep("alert");
+    }
     requestAppFullscreen(true);
-    playWarningBeep("alert");
     vibrateDevice([250, 80, 150]);
     setCancelClicked(true);
-  }, []);
+  }, [enableSound]);
 
   const handleReplay = useCallback(() => {
-    unlockAudio();
-    requestAppFullscreen(true);
+    if (enableSound) unlockAudio();
+    requestAppFullscreen(activeEnablePrank);
     setCancelClicked(false);
     setFullscreenBlocked(false);
     setElapsed(0);
     setRunId((prev) => prev + 1);
-  }, []);
+  }, [activeEnablePrank, enableSound]);
+
+  const themeGradientClass =
+    activeTheme === "rose"
+      ? "theme-rose-gradient"
+      : activeTheme === "dawn"
+        ? "theme-dawn-gradient"
+        : "morning-sky-gradient";
 
   return (
     <main className="relative h-dvh w-screen touch-none overflow-hidden bg-black">
-      {/* Warm morning sky background (revealed at 25.0s) */}
+      {/* Warm morning sky background */}
       <div
-        className={`morning-sky-gradient fixed inset-0 z-0 transition-opacity duration-700 ${
+        className={`${themeGradientClass} fixed inset-0 z-0 transition-opacity duration-700 ${
           hasStarted && isPhaseTwo ? "opacity-100" : "opacity-0"
         }`}
         aria-hidden="true"
       />
 
       {/* Pre-mounted 3D Three.js Scene so flower burst has zero shader stutter */}
-      <MorningSurpriseScene key={runId} active={hasStarted && isPhaseTwo} />
+      <MorningSurpriseScene
+        key={runId}
+        active={hasStarted && isPhaseTwo}
+        density={flowerDensity}
+      />
 
       {/* 1-Tap Entry Gate: guarantees Android Chrome & PC Fullscreen + Audio + WakeLock from 0.0s */}
       {!hasStarted && (
@@ -381,10 +431,12 @@ export default function SurpriseExperience({
       )}
 
       {/* Phase 1: Fake System Breach + 1s CRT Blackout */}
-      {hasStarted && !isPhaseTwo && (
+      {hasStarted && activeEnablePrank && !isPhaseTwo && (
         <PhaseOneBreach
           elapsed={elapsed}
           transferSeconds={activeTransferSeconds}
+          prankHeadline={prankHeadline}
+          transferMessage={transferMessage}
           onAttemptCancel={handleAttemptCancel}
           cancelClicked={cancelClicked}
           fullscreenBlocked={fullscreenBlocked}
@@ -396,6 +448,7 @@ export default function SurpriseExperience({
         visible={hasStarted && isPhaseTwo}
         title={activeTitle}
         subtitle={activeSubtitle}
+        showReplayButton={showReplayButton}
         onReplay={handleReplay}
       />
     </main>

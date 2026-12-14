@@ -7,6 +7,7 @@ interface PhaseTwoRevealProps {
   visible: boolean;
   title: string;
   subtitle: string;
+  showReplayButton?: boolean;
   onReplay: () => void;
 }
 
@@ -14,6 +15,7 @@ export default function PhaseTwoReveal({
   visible,
   title,
   subtitle,
+  showReplayButton = true,
   onReplay,
 }: PhaseTwoRevealProps) {
   if (!visible) return null;
@@ -46,16 +48,18 @@ export default function PhaseTwoReveal({
       </div>
 
       {/* Subtle bottom-right Replay button */}
-      <button
-        type="button"
-        onClick={onReplay}
-        aria-label="Tekrar İzle"
-        title="Tekrar İzle"
-        className="fixed bottom-5 right-5 z-30 flex items-center gap-1.5 rounded-full bg-white/25 px-3 py-2 text-xs font-medium text-amber-950/45 backdrop-blur-sm transition-all duration-300 hover:bg-white/50 hover:text-amber-950/80 active:scale-95"
-      >
-        <RotateCcw className="h-3.5 w-3.5" />
-        <span>Tekrar İzle</span>
-      </button>
+      {showReplayButton && (
+        <button
+          type="button"
+          onClick={onReplay}
+          aria-label="Tekrar İzle"
+          title="Tekrar İzle"
+          className="fixed bottom-5 right-5 z-30 flex items-center gap-1.5 rounded-full bg-white/25 px-3 py-2 text-xs font-medium text-amber-950/45 backdrop-blur-sm transition-all duration-300 hover:bg-white/50 hover:text-amber-950/80 active:scale-95"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span>Tekrar İzle</span>
+        </button>
+      )}
     </div>
   );
 }
