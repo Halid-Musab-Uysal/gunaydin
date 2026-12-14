@@ -81,8 +81,13 @@ export async function getSurpriseConfig(): Promise<SurpriseConfig> {
       if (res.ok) {
         const data = (await res.json()) as { result?: string | null };
         if (data.result) {
-          const parsed = JSON.parse(data.result) as Partial<SurpriseConfig>;
-          return sanitizeConfig(parsed);
+          let parsed: unknown = JSON.parse(data.result);
+          if (typeof parsed === "string") {
+            parsed = JSON.parse(parsed);
+          }
+          if (parsed && typeof parsed === "object") {
+            return sanitizeConfig(parsed as Partial<SurpriseConfig>);
+          }
         }
       }
     } catch {
@@ -112,13 +117,13 @@ export async function saveSurpriseConfig(
 
   if (redis) {
     try {
-      const res = await fetch(`${redis.url}/set/${REDIS_KEY}`, {
+      const res = await fetch(redis.url, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${redis.token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(JSON.stringify(nextConfig)),
+        body: JSON.stringify(["SET", REDIS_KEY, JSON.stringify(nextConfig)]),
         cache: "no-store",
       });
       if (!res.ok) {

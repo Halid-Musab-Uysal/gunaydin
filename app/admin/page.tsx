@@ -40,7 +40,7 @@ export default function AdminPage() {
   const [origin] = useState(() =>
     typeof window !== "undefined"
       ? window.location.origin
-      : "https://aydin-s8rq.vercel.app"
+      : "https://gunaydin-eight.vercel.app"
   );
 
   useEffect(() => {

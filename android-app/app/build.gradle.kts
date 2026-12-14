@@ -15,7 +15,7 @@ android {
         versionName = "1.0"
 
         // Vercel URL — update here anytime if your domain changes
-        buildConfigField("String", "SURPRISE_URL", "\"https://aydin-s8rq.vercel.app\"")
+        buildConfigField("String", "SURPRISE_URL", "\"https://gunaydin-eight.vercel.app\"")
     }
 
     buildTypes {

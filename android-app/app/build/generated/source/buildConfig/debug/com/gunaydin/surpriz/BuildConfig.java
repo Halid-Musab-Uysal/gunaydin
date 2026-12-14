@@ -10,5 +10,5 @@ public final class BuildConfig {
   public static final int VERSION_CODE = 1;
   public static final String VERSION_NAME = "1.0";
   // Field from default config.
-  public static final String SURPRISE_URL = "https://aydin-s8rq.vercel.app";
+  public static final String SURPRISE_URL = "https://gunaydin-eight.vercel.app";
 }
